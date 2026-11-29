@@ -1,3 +1,5 @@
+<img src="src/main/resources/oxidyn.png" width="128" alt="Oxidyn icon" align="right">
+
 # Oxidyn
 
 A NeoForge 1.21.1 mod that moves a few of Minecraft's heaviest CPU paths into
