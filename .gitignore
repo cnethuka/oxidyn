@@ -21,3 +21,6 @@ native/target/
 .DS_Store
 Thumbs.db
 native/dist/
+
+# local helper scripts
+tools/
