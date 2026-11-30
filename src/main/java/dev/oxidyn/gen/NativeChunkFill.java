@@ -8,15 +8,12 @@ import dev.oxidyn.mixin.gen.NoiseChunkAccessor;
 import dev.oxidyn.mixin.gen.XoroshiroFactoryAccessor;
 import it.unimi.dsi.fastutil.objects.ObjectListIterator;
 import net.minecraft.SharedConstants;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.DensityFunctions;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseSettings;
@@ -34,9 +31,6 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
  * exactly vanilla's order so heightmaps come out the same.
  */
 public final class NativeChunkFill {
-    // output codes, see native/src/gen/aquifer.rs and fill.rs
-    private static final int SCHEDULE = 0x80;
-
     private NativeChunkFill() {
     }
 
@@ -50,7 +44,7 @@ public final class NativeChunkFill {
         int minZ = chunk.getPos().getMinBlockZ();
         byte[] out = compute(settings, ns, random, ((NoiseChunkAccessor) noiseChunk).oxidyn$beardifier(), minX, minZ, cellCountY);
         if (out == null) return false;
-        write(settings, chunk, out, minCellY, cellCountY, ns.getCellWidth(), ns.getCellHeight(), minX, minZ);
+        ChunkWriter.write(states(settings), chunk, out, ns.minY(), minCellY, cellCountY, ns.getCellWidth(), ns.getCellHeight(), minX, minZ);
         return true;
     }
 
@@ -173,54 +167,5 @@ public final class NativeChunkFill {
             case BEARD_BOX -> 3;
             case ENCAPSULATE -> 4;
         };
-    }
-
-    /** The block-writing half of doFill, loop for loop. */
-    private static void write(NoiseGeneratorSettings settings, ChunkAccess chunk, byte[] out,
-                              int minCellY, int cellCountY, int cellW, int cellH, int minX, int minZ) {
-        BlockState air = Blocks.AIR.defaultBlockState();
-        BlockState[] states = states(settings);
-        Heightmap oceanFloor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
-        Heightmap surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int firstY = minCellY * cellH;
-        int cells = 16 / cellW;
-
-        for (int cx = 0; cx < cells; cx++) {
-            for (int cz = 0; cz < cells; cz++) {
-                int sectionIndex = chunk.getSectionsCount() - 1;
-                LevelChunkSection section = chunk.getSection(sectionIndex);
-                for (int cy = cellCountY - 1; cy >= 0; cy--) {
-                    for (int iy = cellH - 1; iy >= 0; iy--) {
-                        int y = (minCellY + cy) * cellH + iy;
-                        int ly = y & 15;
-                        int si = chunk.getSectionIndex(y);
-                        if (sectionIndex != si) {
-                            sectionIndex = si;
-                            section = chunk.getSection(si);
-                        }
-                        for (int ix = 0; ix < cellW; ix++) {
-                            int x = minX + cx * cellW + ix;
-                            int lx = x & 15;
-                            for (int iz = 0; iz < cellW; iz++) {
-                                int z = minZ + cz * cellW + iz;
-                                int lz = z & 15;
-                                int code = out[((y - firstY) * 16 + lz) * 16 + lx] & 0xFF;
-                                BlockState state = states[code & 0x7F];
-                                if (state != air) {
-                                    section.setBlockState(lx, ly, lz, state, false);
-                                    oceanFloor.update(lx, y, lz, state);
-                                    surface.update(lx, y, lz, state);
-                                    if ((code & SCHEDULE) != 0 && !state.getFluidState().isEmpty()) {
-                                        pos.set(x, y, z);
-                                        chunk.markPosForPostprocessing(pos);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }

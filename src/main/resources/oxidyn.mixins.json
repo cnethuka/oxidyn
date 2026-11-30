@@ -8,6 +8,7 @@
     "compress.CompressionEncoderMixin",
     "compress.RegionFileVersionMixin",
     "gen.BeardifierAccessor",
+    "gen.LevelChunkSectionAccessor",
     "gen.NoiseBasedChunkGeneratorAccessor",
     "gen.NoiseBasedChunkGeneratorMixin",
     "gen.NoiseChunkAccessor",
